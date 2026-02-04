@@ -1,17 +1,16 @@
 # Skillify - E-Learning Platform
 
-> **Enterprise-grade, production-ready E-Learning platform with AI-powered features, role-based access control, and monetization capabilities.**
+> **Enterprise-grade, production-ready E-Learning platform with role-based access control and comprehensive course management.**
 
 ![Skillify](https://img.shields.io/badge/Status-Production%20Ready-success)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
-## 🚀 Overview
+## Overview
 
 Skillify is a comprehensive online learning platform built with the MERN stack, featuring:
 
 - **Role-Based Access Control**: Admin, Instructor, and Student dashboards
-- **AI-Powered Learning**: Quiz generation using Gemini AI
-- **Payment Integration**: Stripe for course purchases and subscriptions
+
 - **Real-Time Features**: Socket.IO for announcements and discussions
 - **Video Streaming**: Secure cloud-based video delivery with Cloudinary
 - **Analytics Dashboard**: Track progress, enrollments, and revenue
@@ -34,16 +33,15 @@ Skillify is a comprehensive online learning platform built with the MERN stack, 
 ### For Students
 - Browse and enroll in courses
 - Watch video lessons with progress tracking
-- Take AI-generated quizzes
+- Take quizzes to test knowledge
 - View analytics and learning streaks
-- Purchase courses or subscribe for unlimited access
 - Download certificates upon completion
 
 ### For Instructors
 - Create and manage courses
 - Upload video lessons
-- Create quizzes manually or with AI assistance
-- View student analytics and revenue
+- Create quizzes manually
+- View student analytics
 - Send real-time announcements
 - Manage course discussions
 
@@ -64,7 +62,7 @@ Skillify is a comprehensive online learning platform built with the MERN stack, 
 - **Chart.js** - Analytics visualization
 - **Socket.IO Client** - Real-time updates
 - **Axios** - HTTP client
-- **Stripe.js** - Payment processing
+
 
 ### Backend
 - **Node.js** - Runtime
@@ -74,9 +72,7 @@ Skillify is a comprehensive online learning platform built with the MERN stack, 
 - **JWT** - Authentication
 - **Socket.IO** - Real-time communication
 - **Redis** - Caching and sessions
-- **Stripe** - Payment gateway
 - **Cloudinary** - Video/image storage
-- **Gemini AI** - Quiz generation
 - **Nodemailer** - Email service
 
 ## 📁 Project Structure
@@ -121,9 +117,7 @@ skillify/
 - Node.js 18+ and npm
 - MongoDB (local or Atlas)
 - Redis (optional, for production)
-- Stripe account
 - Cloudinary account
-- Gemini AI API key
 - Email service (Gmail/SendGrid)
 
 ### Clone Repository
@@ -160,8 +154,7 @@ CLIENT_URL=http://localhost:5173
 MONGODB_URI=mongodb://localhost:27017/skillify
 JWT_ACCESS_SECRET=your-secret-key
 JWT_REFRESH_SECRET=your-refresh-secret
-STRIPE_SECRET_KEY=sk_test_...
-GEMINI_API_KEY=your-gemini-key
+
 CLOUDINARY_CLOUD_NAME=your-cloud-name
 EMAIL_USER=your-email@gmail.com
 EMAIL_PASSWORD=your-app-password
@@ -170,7 +163,7 @@ EMAIL_PASSWORD=your-app-password
 **Frontend (.env):**
 ```env
 VITE_API_URL=http://localhost:5000/api
-VITE_STRIPE_PUBLISHABLE_KEY=pk_test_...
+
 ```
 
 ## 🚀 Running Locally
@@ -288,4 +281,4 @@ For issues and questions:
 
 ---
 
-**Made with React, Node.js, and AI** 🚀
+**Made with React and Node.js** 🚀
