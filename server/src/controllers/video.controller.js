@@ -66,7 +66,8 @@ export const updateLessonVideo = async (req, res) => {
             return res.status(404).json({ success: false, message: 'Course associated with lesson not found' });
         }
 
-        if (course.instructor.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+        // Any instructor or admin can update lesson videos
+        if (req.user.role !== 'instructor' && req.user.role !== 'admin') {
             return res.status(403).json({ success: false, message: 'Not authorized to update this lesson' });
         }
 

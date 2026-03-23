@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
-import { FaSearch, FaFilter, FaSpinner } from 'react-icons/fa';
+import { FaSearch, FaSpinner } from 'react-icons/fa';
 
 const CourseList = () => {
     const [courses, setCourses] = useState([]);
@@ -26,8 +26,8 @@ const CourseList = () => {
     }, []);
 
     const filteredCourses = courses.filter(course =>
-        course.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        course.category.toLowerCase().includes(searchTerm.toLowerCase())
+        (course.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (course.category || '').toLowerCase().includes(searchTerm.toLowerCase())
     );
 
     if (loading) {
@@ -90,7 +90,7 @@ const CourseList = () => {
                                 </p>
 
                                 <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-100">
-                                    <span className="font-bold text-lg text-green-600">
+                                    <span className="font-semibold text-sm text-green-600 bg-green-50 px-2 py-1 rounded">
                                         Free
                                     </span>
                                     <Link

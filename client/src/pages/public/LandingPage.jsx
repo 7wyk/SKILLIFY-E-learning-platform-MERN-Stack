@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { FaPlay, FaBook, FaUsers, FaCertificate, FaChartLine, FaStar } from 'react-icons/fa';
+import { FaPlay, FaBook, FaUsers, FaChartLine, FaStar } from 'react-icons/fa';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 

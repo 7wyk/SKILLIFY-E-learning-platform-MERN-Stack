@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { FaPlus, FaBook, FaBullhorn, FaComments } from 'react-icons/fa';
+import { FaPlus, FaBook } from 'react-icons/fa';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import api from '../../services/api';
@@ -40,7 +40,7 @@ const InstructorDashboard = () => {
             <div className="flex justify-between items-center">
                 <div>
                     <h1 className="text-3xl font-bold">Welcome back, {user?.name.split(' ')[0]}!</h1>
-                    <p className="text-gray-600 mt-2">Here's what's happening with your courses.</p>
+                    <p className="text-gray-600 mt-2">Here&apos;s what&apos;s happening with your courses.</p>
                 </div>
                 <Link to="/instructor/create-course">
                     <Button variant="primary" className="flex items-center space-x-2">

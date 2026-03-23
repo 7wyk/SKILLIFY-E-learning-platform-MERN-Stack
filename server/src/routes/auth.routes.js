@@ -5,8 +5,6 @@ import {
     verifyEmail,
     refreshToken,
     logout,
-    forgotPassword,
-    resetPassword,
     getCurrentUser,
 } from '../controllers/auth.controller.js';
 import { authenticate } from '../middleware/auth.middleware.js';
@@ -19,8 +17,6 @@ const router = express.Router();
 router.post('/register', authRateLimiter, validate(schemas.register), register);
 router.post('/login', authRateLimiter, validate(schemas.login), login);
 router.post('/verify-email', validate(schemas.verifyEmail), verifyEmail);
-router.post('/forgot-password', authRateLimiter, validate(schemas.forgotPassword), forgotPassword);
-router.post('/reset-password', validate(schemas.resetPassword), resetPassword);
 router.post('/refresh-token', refreshToken);
 
 // Protected routes

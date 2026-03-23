@@ -36,7 +36,7 @@ const ContactPage = () => {
                             Contact <span className="text-primary">Us</span>
                         </h1>
                         <p className="text-xl text-gray-300">
-                            Have questions? We'd love to hear from you. Send us a message and we'll respond as soon as possible.
+                            Have questions? We&apos;d love to hear from you. Send us a message and we&apos;ll respond as soon as possible.
                         </p>
                     </div>
                 </div>
@@ -121,7 +121,7 @@ const ContactPage = () => {
                                                 sthwkacharya@gmail.com
                                             </a>
                                             <p className="text-sm text-gray-600 mt-1">
-                                                We'll respond within 24 hours
+                                                We&apos;ll respond within 24 hours
                                             </p>
                                         </div>
                                     </div>
@@ -195,7 +195,7 @@ const ContactPage = () => {
                             <Card className="p-6">
                                 <h3 className="font-bold text-lg mb-2">Can I schedule a call?</h3>
                                 <p className="text-gray-600">
-                                    Yes! Send us an email with your preferred time and we'll arrange a call.
+                                    Yes! Send us an email with your preferred time and we&apos;ll arrange a call.
                                 </p>
                             </Card>
 

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { FaTimes, FaPlay } from 'react-icons/fa';
-import axios from 'axios';
+import { FaTimes } from 'react-icons/fa';
+import api from '../../services/api';
 import { toast } from 'react-hot-toast';
 
 const LessonPlayer = ({ lessonId, courseId, onClose, onComplete }) => {
@@ -11,8 +11,8 @@ const LessonPlayer = ({ lessonId, courseId, onClose, onComplete }) => {
         const fetchVideoUrl = async () => {
             // ... existing fetch logic
             try {
-                const response = await axios.get(
-                    `${import.meta.env.VITE_API_URL}/api/lessons/${lessonId}/access`,
+                const response = await api.get(
+                    `/lessons/${lessonId}/access`,
                     { withCredentials: true }
                 );
 
@@ -35,8 +35,8 @@ const LessonPlayer = ({ lessonId, courseId, onClose, onComplete }) => {
     const handleVideoEnded = async () => {
         if (!courseId) return;
         try {
-            await axios.post(
-                `${import.meta.env.VITE_API_URL}/api/progress/${courseId}/lessons/${lessonId}/complete`,
+            await api.post(
+                `/progress/${courseId}/lessons/${lessonId}/complete`,
                 {},
                 { withCredentials: true }
             );

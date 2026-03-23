@@ -1,15 +1,9 @@
 import User from '../models/User.js';
 import {
     generateEmailVerificationToken,
-    generatePasswordResetToken,
     verifyAccessToken,
     verifyRefreshToken,
 } from '../utils/jwt.util.js';
-import {
-    sendVerificationEmail,
-    sendPasswordResetEmail,
-    sendWelcomeEmail,
-} from '../services/email.service.js';
 
 /**
  * Register new user
@@ -28,12 +22,24 @@ export const register = async (req, res) => {
             });
         }
 
+        // Public self-registration may only create students or instructors.
+        // Allowing an arbitrary `role` here would let anyone register as an
+        // administrator; admin accounts must be provisioned by an existing admin
+        // (or seeded directly in the database).
+        const requestedRole = role || 'student';
+        if (!['student', 'instructor'].includes(requestedRole)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Only student and instructor accounts can be self-registered',
+            });
+        }
+
         // Create user
         const user = await User.create({
             name,
             email,
             password,
-            role: role || 'student',
+            role: requestedRole,
         });
 
         // Generate email verification token
@@ -49,7 +55,7 @@ export const register = async (req, res) => {
 
         res.status(201).json({
             success: true,
-            message: 'Registration successful! Please check your email to verify your account.',
+            message: 'Registration successful! You can now log in.',
             user: {
                 id: user._id,
                 name: user.name,
@@ -195,9 +201,6 @@ export const verifyEmail = async (req, res) => {
         user.emailVerificationToken = undefined;
         await user.save();
 
-        // Send welcome email
-        await sendWelcomeEmail(user);
-
         res.json({
             success: true,
             message: 'Email verified successfully!',
@@ -218,7 +221,7 @@ export const verifyEmail = async (req, res) => {
  */
 export const refreshToken = async (req, res) => {
     try {
-        const { refreshToken: token } = req.body || req.cookies;
+        const token = req.body?.refreshToken || req.cookies?.refreshToken;
 
         if (!token) {
             return res.status(401).json({
@@ -291,7 +294,7 @@ export const refreshToken = async (req, res) => {
  */
 export const logout = async (req, res) => {
     try {
-        const { refreshToken: token } = req.body || req.cookies;
+        const token = req.body?.refreshToken || req.cookies?.refreshToken;
 
         if (token && req.user) {
             // Remove refresh token from database
@@ -313,93 +316,6 @@ export const logout = async (req, res) => {
         res.status(500).json({
             success: false,
             message: 'Logout failed',
-            error: error.message,
-        });
-    }
-};
-
-/**
- * Forgot password
- * POST /api/auth/forgot-password
- */
-export const forgotPassword = async (req, res) => {
-    try {
-        const { email } = req.body;
-
-        const user = await User.findOne({ email });
-        if (!user) {
-            // Don't reveal if user exists
-            return res.json({
-                success: true,
-                message: 'If an account exists, a password reset email has been sent',
-            });
-        }
-
-        // Generate reset token
-        const resetToken = generatePasswordResetToken(user._id);
-        user.passwordResetToken = resetToken;
-        user.passwordResetExpires = Date.now() + 3600000; // 1 hour
-        await user.save();
-
-        // Send reset email
-        await sendPasswordResetEmail(user, resetToken);
-
-        res.json({
-            success: true,
-            message: 'If an account exists, a password reset email has been sent',
-        });
-    } catch (error) {
-        console.error('Forgot password error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Password reset request failed',
-            error: error.message,
-        });
-    }
-};
-
-/**
- * Reset password
- * POST /api/auth/reset-password
- */
-export const resetPassword = async (req, res) => {
-    try {
-        const { token, password } = req.body;
-
-        // Verify token
-        const decoded = verifyAccessToken(token);
-
-        if (decoded.type !== 'password-reset') {
-            return res.status(400).json({
-                success: false,
-                message: 'Invalid reset token',
-            });
-        }
-
-        // Find user
-        const user = await User.findById(decoded.userId);
-        if (!user || !user.passwordResetToken || user.passwordResetExpires < Date.now()) {
-            return res.status(400).json({
-                success: false,
-                message: 'Invalid or expired reset token',
-            });
-        }
-
-        // Update password
-        user.password = password;
-        user.passwordResetToken = undefined;
-        user.passwordResetExpires = undefined;
-        await user.save();
-
-        res.json({
-            success: true,
-            message: 'Password reset successful',
-        });
-    } catch (error) {
-        console.error('Reset password error:', error);
-        res.status(400).json({
-            success: false,
-            message: 'Password reset failed',
             error: error.message,
         });
     }

@@ -52,17 +52,6 @@ export const schemas = {
         token: Joi.string().required(),
     }),
 
-    // Password reset request
-    forgotPassword: Joi.object({
-        email: Joi.string().email().lowercase().required(),
-    }),
-
-    // Password reset
-    resetPassword: Joi.object({
-        token: Joi.string().required(),
-        password: Joi.string().min(8).max(128).required(),
-    }),
-
     // Create course
     createCourse: Joi.object({
         title: Joi.string().trim().min(5).max(200).required(),

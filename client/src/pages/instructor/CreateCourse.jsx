@@ -4,7 +4,7 @@ import { FaArrowLeft, FaSave } from 'react-icons/fa';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Card from '../../components/ui/Card';
-import axios from 'axios';
+import api from '../../services/api';
 import { toast } from 'react-hot-toast';
 
 const CreateCourse = () => {
@@ -42,8 +42,8 @@ const CreateCourse = () => {
 
         try {
             // 1. Create Course
-            const response = await axios.post(
-                `${import.meta.env.VITE_API_URL}/api/courses`,
+            const response = await api.post(
+                `/courses`,
                 formData,
                 { withCredentials: true }
             );
@@ -57,8 +57,8 @@ const CreateCourse = () => {
                     try {
                         const formData = new FormData();
                         formData.append('thumbnail', thumbnailFile);
-                        await axios.post(
-                            `${import.meta.env.VITE_API_URL}/api/courses/${courseId}/thumbnail`,
+                        await api.post(
+                            `/courses/${courseId}/thumbnail`,
                             formData,
                             {
                                 headers: { 'Content-Type': 'multipart/form-data' },

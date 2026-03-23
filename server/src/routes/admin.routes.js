@@ -13,7 +13,6 @@ import {
 } from '../controllers/admin.controller.js';
 import {
     getAdminOverview,
-    getAdminRevenue,
     getAdminUsers,
     getAdminCourses
 } from '../controllers/analytics.controller.js';
@@ -74,11 +73,8 @@ router.delete('/courses/:id', protect, authorize('admin'), deleteCourse);
  * ==============================
  */
 
-// Overview analytics (Total users, courses, subscribers)
+// Overview analytics (Total users, courses, enrollments)
 router.get('/analytics/overview', protect, authorize('admin'), getAdminOverview);
-
-// Revenue analytics
-router.get('/analytics/revenue', protect, authorize('admin'), getAdminRevenue);
 
 // User usage/growth stats
 router.get('/analytics/usage', protect, authorize('admin'), getAdminUsers);

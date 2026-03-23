@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { FaPlay, FaCheck, FaUser, FaClock, FaBookOpen, FaLock } from 'react-icons/fa';
 import toast from 'react-hot-toast';
-import LessonPlayer from '../../components/common/LessonPlayer';
 
 const CourseDetail = () => {
     const { courseId } = useParams();
@@ -15,7 +14,6 @@ const CourseDetail = () => {
     const [loading, setLoading] = useState(true);
     const [enrolling, setEnrolling] = useState(false);
     const [isEnrolled, setIsEnrolled] = useState(false);
-    const [selectedLessonId, setSelectedLessonId] = useState(null);
     // Progress state
     const [progress, setProgress] = useState({
         completedLessons: [],
@@ -67,6 +65,7 @@ const CourseDetail = () => {
         }
     };
 
+    // Courses are free: enrollment is created directly by the API.
     const handleEnroll = async () => {
         if (!isAuthenticated) {
             navigate('/login');
@@ -77,20 +76,14 @@ const CourseDetail = () => {
         try {
             const res = await api.post(`/courses/${courseId}/enroll`);
             if (res.data.success) {
-                toast.success('Successfully enrolled!');
                 setIsEnrolled(true);
-                // fetch progress (initially empty)
+                toast.success('Enrolled successfully!');
                 fetchProgress();
             }
         } catch (error) {
-            console.error('Enrollment error:', error);
-            const msg = error.response?.data?.message || 'Failed to enroll';
-            if (msg.includes('Already enrolled')) {
-                setIsEnrolled(true);
-                fetchProgress();
-            } else {
-                toast.error(msg);
-            }
+            toast.error(
+                error.response?.data?.message || 'Failed to enroll in this course'
+            );
         } finally {
             setEnrolling(false);
         }
@@ -101,7 +94,7 @@ const CourseDetail = () => {
             toast('Enroll in the course to watch lessons', { icon: '🔒' });
             return;
         }
-        setSelectedLessonId(lesson._id);
+        navigate(`/course/${courseId}/lesson/${lesson._id}`);
     };
 
     if (loading) {
@@ -166,7 +159,7 @@ const CourseDetail = () => {
                                 {course.description}
                             </div>
 
-                            <h2 className="text-2xl font-bold mb-6">What you'll learn</h2>
+                            <h2 className="text-2xl font-bold mb-6">What you&apos;ll learn</h2>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
                                 {course.learningOutcomes?.map((outcome, index) => (
                                     <div key={index} className="flex items-start">
@@ -269,8 +262,10 @@ const CourseDetail = () => {
                             />
 
 
-                            <div className="text-2xl font-bold text-green-600 mb-6 text-center">
-                                Free Course
+                            <div className="text-center mb-6">
+                                <span className="inline-block bg-green-50 text-green-600 font-semibold text-sm px-3 py-1 rounded-full">
+                                    Free enrollment
+                                </span>
                             </div>
 
                             {isEnrolled ? (
@@ -287,7 +282,7 @@ const CourseDetail = () => {
                                         disabled={enrolling}
                                         className="btn btn-primary w-full mb-4"
                                     >
-                                        {enrolling ? 'Enrolling...' : 'Enroll for Free'}
+                                        {enrolling ? 'Enrolling...' : 'Enroll Now'}
                                     </button>
                                 ) : (
                                     <>
@@ -312,19 +307,6 @@ const CourseDetail = () => {
                 </div>
             </div>
 
-            {/* Video Player Modal */}
-            {selectedLessonId && (
-                <LessonPlayer
-                    lessonId={selectedLessonId}
-                    courseId={courseId}
-                    onClose={() => setSelectedLessonId(null)}
-                    onComplete={() => {
-                        fetchProgress();
-                        // Optional: Close player or auto-advance?
-                        // setSelectedLessonId(null);
-                    }}
-                />
-            )}
         </div>
     );
 };

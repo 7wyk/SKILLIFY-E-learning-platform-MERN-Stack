@@ -86,9 +86,6 @@ const Login = () => {
                                 <input type="checkbox" className="mr-2" />
                                 <span className="text-sm text-gray-600">Remember me</span>
                             </label>
-                            <Link to="/forgot-password" className="text-sm text-primary hover:underline">
-                                Forgot password?
-                            </Link>
                         </div>
 
                         <Button type="submit" variant="primary" className="w-full" loading={loading}>
@@ -98,7 +95,7 @@ const Login = () => {
 
                     <div className="mt-6 text-center">
                         <p className="text-gray-600">
-                            Don't have an account?{' '}
+                            Don&apos;t have an account?{' '}
                             <Link to="/signup" className="text-primary font-semibold hover:underline">
                                 Sign up
                             </Link>

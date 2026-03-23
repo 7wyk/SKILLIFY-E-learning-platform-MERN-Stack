@@ -1,7 +1,7 @@
 import Discussion from '../models/Discussion.js';
 import Course from '../models/Course.js';
 import { getIO } from '../socket.js';
-import { sanitizeAIText } from '../services/aiQuiz.service.js';
+import { sanitizeAIText } from '../services/aiAssistant.service.js';
 
 export const createMessage = async (req, res) => {
     try {

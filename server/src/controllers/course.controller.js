@@ -1,7 +1,68 @@
+import mongoose from 'mongoose';
 import Course from '../models/Course.js';
 import User from '../models/User.js';
 import storageService from '../services/storage.service.js';
 import Progress from '../models/Progress.js';
+import Enrollment from '../models/Enrollment.js';
+import { ownsCourse } from '../middleware/ownership.middleware.js';
+
+/**
+ * Fields an instructor may change on their own course.
+ * Everything else (instructor, price, enrollmentCount, lessons, quizzes, rating)
+ * is server-controlled — this closes the mass-assignment hole where a course
+ * owner could reassign the course to another instructor or change its price.
+ */
+const COURSE_UPDATABLE_FIELDS = [
+    'title',
+    'description',
+    'shortDescription',
+    'category',
+    'level',
+    'language',
+    'thumbnail',
+    'requirements',
+    'learningOutcomes',
+    'tags',
+    'status',
+];
+
+const pickUpdatable = (body = {}) => {
+    const update = {};
+    for (const field of COURSE_UPDATABLE_FIELDS) {
+        if (body[field] !== undefined) update[field] = body[field];
+    }
+    return update;
+};
+
+/** Public (unauthenticated) lesson projection — never exposes video URLs. */
+const PUBLIC_LESSON_FIELDS = 'title description duration order isFree thumbnail';
+
+/**
+ * Quizzes are populated on the public course page, so the answer key must be
+ * removed. Without this, `GET /api/courses/:id` would hand out correctAnswer and
+ * explanation to any visitor.
+ */
+const sanitizeQuizForPublic = (quiz) => {
+    if (!quiz) return quiz;
+    const plain = typeof quiz.toObject === 'function' ? quiz.toObject() : { ...quiz };
+
+    return {
+        _id: plain._id,
+        title: plain.title,
+        description: plain.description,
+        passingScore: plain.passingScore,
+        timeLimit: plain.timeLimit,
+        attemptsAllowed: plain.attemptsAllowed,
+        isPublished: plain.isPublished,
+        questions: (plain.questions || []).map((question, index) => ({
+            _id: question._id,
+            question: question.question,
+            options: question.options,
+            points: question.points,
+            order: index,
+        })),
+    };
+};
 
 /**
  * Create a new course
@@ -9,23 +70,64 @@ import Progress from '../models/Progress.js';
  */
 export const createCourse = async (req, res) => {
     try {
-        // Add user to req.body.instructor
-        req.body.instructor = req.user._id;
+        const payload = pickUpdatable(req.body);
 
-        const course = await Course.create(req.body);
+        // The creator always owns the course. Courses are free: enrollment needs
+        // no payment, so pricing is never taken from the request body.
+        payload.instructor = req.user._id;
+        payload.isFree = true;
+        payload.price = 0;
+
+        const course = await Course.create(payload);
 
         res.status(201).json({
             success: true,
             data: course,
         });
     } catch (error) {
-        console.error('Create course error:', error);
+        console.error('Create course error:', error.message);
         res.status(400).json({
             success: false,
             message: 'Failed to create course',
-            error: error.message,
         });
     }
+};
+
+/**
+ * Build the public course filter from an explicit allowlist of fields.
+ * Previously the whole query string was parsed into a Mongo filter, which let
+ * callers query arbitrary paths.
+ */
+const buildCourseFilter = (query = {}) => {
+    const filter = {};
+    const simpleFields = ['category', 'level', 'language', 'status', 'isFree'];
+
+    for (const field of simpleFields) {
+        if (query[field] !== undefined && query[field] !== '') {
+            filter[field] = query[field];
+        }
+    }
+
+    if (query.instructor && mongoose.Types.ObjectId.isValid(String(query.instructor))) {
+        filter.instructor = query.instructor;
+    }
+
+    // Price range support: ?price[gte]=0
+    if (query.price && typeof query.price === 'object') {
+        const range = {};
+        for (const op of ['gt', 'gte', 'lt', 'lte']) {
+            if (query.price[op] !== undefined && !Number.isNaN(Number(query.price[op]))) {
+                range[`$${op}`] = Number(query.price[op]);
+            }
+        }
+        if (Object.keys(range).length) filter.price = range;
+    }
+
+    if (query.search) {
+        filter.$text = { $search: String(query.search) };
+    }
+
+    return filter;
 };
 
 /**
@@ -34,90 +136,54 @@ export const createCourse = async (req, res) => {
  */
 export const getCourses = async (req, res) => {
     try {
-        let query;
+        const filter = buildCourseFilter(req.query);
 
-        // Copy req.query
-        const reqQuery = { ...req.query };
+        let query = Course.find(filter).populate('instructor', 'name avatar');
 
-        // Fields to exclude
-        const removeFields = ['select', 'sort', 'page', 'limit', 'search'];
-        removeFields.forEach((param) => delete reqQuery[param]);
-
-        // Create query string
-        let queryStr = JSON.stringify(reqQuery);
-
-        // Create operators ($gt, $gte, etc)
-        queryStr = queryStr.replace(/\b(gt|gte|lt|lte|in)\b/g, (match) => `$${match}`);
-
-        // Finding resource
-        query = Course.find(JSON.parse(queryStr)).populate('instructor', 'name avatar');
-
-        // Search by keyword
-        if (req.query.search) {
-            query = query.find({
-                $text: { $search: req.query.search },
-            });
-        }
-
-        // Only show published courses for public
-        // Implement logic: if user is not instructor/admin, only show published
-        // query = query.find({ status: 'published' });
-
-        // Select Fields
         if (req.query.select) {
-            const fields = req.query.select.split(',').join(' ');
+            const fields = String(req.query.select).split(',').join(' ');
             query = query.select(fields);
         }
 
-        // Sort
         if (req.query.sort) {
-            const sortBy = req.query.sort.split(',').join(' ');
-            query = query.sort(sortBy);
+            query = query.sort(String(req.query.sort).split(',').join(' '));
         } else {
             query = query.sort('-createdAt');
         }
 
         // Pagination
         const page = parseInt(req.query.page, 10) || 1;
-        const limit = parseInt(req.query.limit, 10) || 10;
+        const limit = Math.min(parseInt(req.query.limit, 10) || 10, 100);
         const startIndex = (page - 1) * limit;
         const endIndex = page * limit;
-        const total = await Course.countDocuments(JSON.parse(queryStr));
+        const total = await Course.countDocuments(filter);
 
         query = query.skip(startIndex).limit(limit);
 
-        // Executing query
         const courses = await query;
 
-        // Pagination result
         const pagination = {};
 
         if (endIndex < total) {
-            pagination.next = {
-                page: page + 1,
-                limit,
-            };
+            pagination.next = { page: page + 1, limit };
         }
 
         if (startIndex > 0) {
-            pagination.prev = {
-                page: page - 1,
-                limit,
-            };
+            pagination.prev = { page: page - 1, limit };
         }
 
         res.status(200).json({
             success: true,
             count: courses.length,
+            total,
             pagination,
             data: courses,
         });
     } catch (error) {
-        console.error('Get courses error:', error);
+        console.error('Get courses error:', error.message);
         res.status(500).json({
             success: false,
             message: 'Failed to get courses',
-            error: error.message,
         });
     }
 };
@@ -128,9 +194,13 @@ export const getCourses = async (req, res) => {
  */
 export const getCourse = async (req, res) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(404).json({ success: false, message: 'Course not found' });
+        }
+
         const course = await Course.findById(req.params.id)
             .populate('instructor', 'name avatar bio')
-            .populate('lessons')
+            .populate({ path: 'lessons', select: PUBLIC_LESSON_FIELDS, options: { sort: { order: 1 } } })
             .populate('quizzes');
 
         if (!course) {
@@ -140,27 +210,34 @@ export const getCourse = async (req, res) => {
             });
         }
 
+        const plain = course.toObject();
+        plain.quizzes = (plain.quizzes || []).filter(Boolean).map(sanitizeQuizForPublic);
+        plain.lessons = (plain.lessons || []).filter(Boolean);
+
         res.status(200).json({
             success: true,
-            data: course,
+            data: plain,
         });
     } catch (error) {
-        console.error('Get course error:', error);
+        console.error('Get course error:', error.message);
         res.status(500).json({
             success: false,
             message: 'Failed to get course',
-            error: error.message,
         });
     }
 };
 
 /**
- * Get courses for logged in instructor
+ * Courses the logged-in instructor owns. Admins see every course.
  * GET /api/courses/my-courses
  */
 export const getInspectorCourses = async (req, res) => {
     try {
-        const courses = await Course.find({ instructor: req.user._id });
+        const filter = req.user.role === 'admin' ? {} : { instructor: req.user._id };
+
+        const courses = await Course.find(filter)
+            .populate('instructor', 'name avatar')
+            .sort({ createdAt: -1 });
 
         res.status(200).json({
             success: true,
@@ -168,78 +245,58 @@ export const getInspectorCourses = async (req, res) => {
             data: courses,
         });
     } catch (error) {
-        console.error('Get instructor courses error:', error);
+        console.error('Get instructor courses error:', error.message);
         res.status(500).json({
             success: false,
-            message: 'Failed to get instructor courses',
-            error: error.message,
+            message: 'Failed to get courses',
         });
     }
 };
 
 /**
- * Update course
+ * Update course (owner or admin — enforced by requireCourseOwner).
  * PUT /api/courses/:id
  */
 export const updateCourse = async (req, res) => {
     try {
-        let course = await Course.findById(req.params.id);
+        const course = req.course;
 
         if (!course) {
-            return res.status(404).json({
-                success: false,
-                message: 'Course not found',
-            });
+            return res.status(404).json({ success: false, message: 'Course not found' });
         }
 
-        // Make sure user is course owner or admin
-        if (course.instructor.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-            return res.status(403).json({
-                success: false,
-                message: 'Not authorized to update this course',
-            });
+        const update = pickUpdatable(req.body);
+
+        if (update.status === 'published' && !course.publishedAt) {
+            update.publishedAt = new Date();
         }
 
-        course = await Course.findByIdAndUpdate(req.params.id, req.body, {
-            new: true,
-            runValidators: true,
-        });
+        Object.assign(course, update);
+        await course.save();
 
         res.status(200).json({
             success: true,
             data: course,
         });
     } catch (error) {
-        console.error('Update course error:', error);
-        res.status(500).json({
+        console.error('Update course error:', error.message);
+        res.status(400).json({
             success: false,
             message: 'Failed to update course',
-            error: error.message,
         });
     }
 };
 
 /**
- * Delete course
+ * Delete course (owner or admin — enforced by requireCourseOwner).
  * DELETE /api/courses/:id
  */
 export const deleteCourse = async (req, res) => {
     try {
-        const course = await Course.findById(req.params.id);
+        const course = req.course;
 
         if (!course) {
-            return res.status(404).json({
-                success: false,
-                message: 'Course not found',
-            });
-        }
-
-        // Make sure user is course owner or admin
-        if (course.instructor.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-            return res.status(403).json({
-                success: false,
-                message: 'Not authorized to delete this course',
-            });
+            return res.status(404).json({ success: false, message: 'Course not found' });
         }
 
         await course.deleteOne();
@@ -249,37 +306,24 @@ export const deleteCourse = async (req, res) => {
             message: 'Course deleted successfully',
         });
     } catch (error) {
-        console.error('Delete course error:', error);
+        console.error('Delete course error:', error.message);
         res.status(500).json({
             success: false,
             message: 'Failed to delete course',
-            error: error.message,
         });
     }
 };
 
-
 /**
- * Upload course thumbnail
+ * Upload course thumbnail (owner or admin — enforced by requireCourseOwner).
  * POST /api/courses/:id/thumbnail
  */
 export const uploadCourseThumbnail = async (req, res) => {
     try {
-        const course = await Course.findById(req.params.id);
+        const course = req.course;
 
         if (!course) {
-            return res.status(404).json({
-                success: false,
-                message: 'Course not found',
-            });
-        }
-
-        // Make sure user is course owner or admin
-        if (course.instructor.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-            return res.status(403).json({
-                success: false,
-                message: 'Not authorized to update this course',
-            });
+            return res.status(404).json({ success: false, message: 'Course not found' });
         }
 
         if (!req.file) {
@@ -289,39 +333,49 @@ export const uploadCourseThumbnail = async (req, res) => {
             });
         }
 
-        // Upload to storage (Cloudinary)
         const result = await storageService.uploadImage(req.file.path, {
-            folder: 'skillify/course-thumbnails'
+            folder: 'skillify/course-thumbnails',
         });
 
-        const imageUrl = result.url;
-
-        // Update course thumbnail
-        course.thumbnail = imageUrl;
+        course.thumbnail = result.url;
         await course.save();
 
         res.status(200).json({
             success: true,
             message: 'Thumbnail uploaded successfully',
-            data: { thumbnail: imageUrl },
+            data: { thumbnail: result.url },
         });
     } catch (error) {
-        console.error('Upload thumbnail error:', error);
+        console.error('Upload thumbnail error:', error.message);
         res.status(500).json({
             success: false,
             message: 'Failed to upload thumbnail',
-            error: error.message,
         });
     }
 };
 
 /**
- * Enroll in a course
+ * Enroll the logged-in student in a course.
+ *
+ * Courses are free, so enrollment is created directly once the student is
+ * authenticated and the course exists. Duplicates are prevented twice: an
+ * explicit lookup, and the unique `{ student, course }` index on the Enrollment
+ * model (the real guard, which also covers concurrent requests).
+ *
  * POST /api/courses/:id/enroll
  */
 export const enrollCourse = async (req, res) => {
     try {
-        // Only students can enroll
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(404).json({ success: false, message: 'Course not found' });
+        }
+
+        const course = await Course.findById(req.params.id).select('_id title');
+
+        if (!course) {
+            return res.status(404).json({ success: false, message: 'Course not found' });
+        }
+
         if (req.user.role !== 'student') {
             return res.status(403).json({
                 success: false,
@@ -329,49 +383,54 @@ export const enrollCourse = async (req, res) => {
             });
         }
 
-        const course = await Course.findById(req.params.id);
+        const alreadyEnrolled = await Enrollment.exists({
+            student: req.user._id,
+            course: course._id,
+        });
 
-        if (!course) {
-            return res.status(404).json({
-                success: false,
-                message: 'Course not found',
-            });
-        }
-
-        const user = await User.findById(req.user._id);
-
-        // Check if already enrolled
-        if (user.enrolledCourses.includes(course._id)) {
+        if (alreadyEnrolled) {
             return res.status(400).json({
                 success: false,
-                message: 'Already enrolled in this course',
+                message: 'You are already enrolled in this course',
             });
         }
 
-        // Add to user's enrolled courses
-        user.enrolledCourses.push(course._id);
-        await user.save();
+        let enrollment;
+        try {
+            enrollment = await Enrollment.create({
+                student: req.user._id,
+                course: course._id,
+            });
+        } catch (error) {
+            if (error?.code === 11000) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'You are already enrolled in this course',
+                });
+            }
+            throw error;
+        }
 
-        // Increment course enrollment count
-        course.enrollmentCount += 1;
-        await course.save();
+        // Mirror the enrollment on the user document (used by lesson access
+        // checks and by "My Courses"), and keep the course counter accurate.
+        await User.findByIdAndUpdate(req.user._id, {
+            $addToSet: { enrolledCourses: course._id },
+        });
+        await Course.findByIdAndUpdate(course._id, { $inc: { enrollmentCount: 1 } });
 
-        res.status(200).json({
+        res.status(201).json({
             success: true,
-            message: 'Successfully enrolled in course',
-            data: course,
+            message: `Enrolled in ${course.title}`,
+            data: enrollment,
         });
     } catch (error) {
-        console.error('Enroll course error:', error);
+        console.error('Enroll course error:', error.message);
         res.status(500).json({
             success: false,
             message: 'Failed to enroll in course',
-            error: error.message,
         });
     }
 };
-
-
 
 /**
  * Get enrolled courses for logged in student
@@ -387,21 +446,24 @@ export const getEnrolledCourses = async (req, res) => {
             },
         });
 
-        // Get progress for these courses
-        const courseIds = user.enrolledCourses.map(c => c._id);
+        const enrolled = (user?.enrolledCourses || []).filter(Boolean);
+        const courseIds = enrolled.map((course) => course._id);
+
         const progressList = await Progress.find({
             user: req.user._id,
-            course: { $in: courseIds }
+            course: { $in: courseIds },
         });
 
-        // Map progress to courses
-        const coursesWithProgress = user.enrolledCourses.map(course => {
+        const coursesWithProgress = enrolled.map((course) => {
             const courseObj = course.toObject();
-            const progress = progressList.find(p => p.course.toString() === course._id.toString());
+            const progress = progressList.find(
+                (item) => item.course.toString() === course._id.toString()
+            );
+
             return {
                 ...courseObj,
                 progress: progress ? progress.completionPercentage : 0,
-                completedLessons: progress ? progress.completedLessons.length : 0 // optional
+                completedLessons: progress ? progress.completedLessons.length : 0,
             };
         });
 
@@ -411,12 +473,12 @@ export const getEnrolledCourses = async (req, res) => {
             data: coursesWithProgress,
         });
     } catch (error) {
-        console.error('Get enrolled courses error:', error);
+        console.error('Get enrolled courses error:', error.message);
         res.status(500).json({
             success: false,
             message: 'Failed to get enrolled courses',
-            error: error.message,
         });
     }
 };
 
+export { ownsCourse };

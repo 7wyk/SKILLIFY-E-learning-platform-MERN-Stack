@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { FaChalkboardTeacher, FaPlusCircle, FaChartLine, FaCog, FaSignOutAlt } from 'react-icons/fa';
+import { FaChalkboardTeacher, FaPlusCircle, FaSignOutAlt } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 
 const InstructorLayout = () => {
@@ -16,16 +16,6 @@ const InstructorLayout = () => {
             name: 'Create Course',
             path: '/instructor/create-course',
             icon: FaPlusCircle,
-        },
-        {
-            name: 'Analytics',
-            path: '/instructor/analytics',
-            icon: FaChartLine,
-        },
-        {
-            name: 'Settings',
-            path: '/instructor/settings',
-            icon: FaCog,
         },
     ];
 

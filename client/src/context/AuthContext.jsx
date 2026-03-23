@@ -60,7 +60,7 @@ export const AuthProvider = ({ children }) => {
         try {
             const response = await authService.register(userData);
             if (response.success) {
-                toast.success('Registration successful! Please check your email.');
+                toast.success('Registration successful! Please log in.');
                 return response;
             }
         } catch (error) {

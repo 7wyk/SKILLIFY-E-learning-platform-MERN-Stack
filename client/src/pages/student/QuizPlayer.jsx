@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
-import { FaCheckCircle, FaTimesCircle, FaClock, FaArrowRight, FaArrowLeft } from 'react-icons/fa';
+import { FaCheckCircle, FaTimesCircle } from 'react-icons/fa';
 
 const QuizPlayer = () => {
     const { courseId, quizId } = useParams();

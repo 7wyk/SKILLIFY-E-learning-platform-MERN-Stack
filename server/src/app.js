@@ -17,11 +17,13 @@ import quizRoutes from './routes/quiz.routes.js';
 import progressRoutes from './routes/progress.routes.js';
 import analyticsRoutes from './routes/analytics.routes.js';
 
-import aiQuizRoutes from './routes/aiQuiz.routes.js';
+import aiAssistantRoutes from './routes/aiAssistant.routes.js';
+import flashcardRoutes from './routes/flashcard.routes.js';
 import announcementRoutes from './routes/announcement.routes.js';
 import discussionRoutes from './routes/discussion.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import videoRoutes from './routes/video.routes.js';
+import userRoutes from './routes/user.routes.js';
 
 const app = express();
 
@@ -29,30 +31,37 @@ const app = express();
 app.use(securityHeaders);
 app.use(rateLimiter);
 
-// CORS configuration - allow both common Vite ports
-const allowedOrigins = [
+// CORS configuration.
+//
+// `localhost` and `127.0.0.1` are distinct origins, so both spellings of the
+// Vite dev ports must be allowed or the browser's preflight fails. In production
+// only CLIENT_URL (the deployed frontend) is accepted.
+const devOrigins = [
     'http://localhost:5173',
     'http://localhost:5174',
-    config.clientUrl
-].filter(Boolean);
+    'http://127.0.0.1:5173',
+    'http://127.0.0.1:5174',
+];
+
+const allowedOrigins = new Set(
+    [config.clientUrl, ...(config.env === 'production' ? [] : devOrigins)].filter(Boolean)
+);
 
 app.use(
     cors({
         origin: (origin, callback) => {
-            // Allow requests with no origin (like mobile apps or curl requests)
+            // Allow requests with no origin (mobile apps, curl, server-to-server)
             if (!origin) return callback(null, true);
-            if (allowedOrigins.includes(origin)) {
-                callback(null, true);
-            } else {
-                callback(new Error('Not allowed by CORS'));
-            }
+
+            // A rejected origin must not become a 500: respond without CORS
+            // headers so the browser blocks the response itself.
+            callback(null, allowedOrigins.has(origin));
         },
         credentials: true,
         methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
         allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'],
     })
 );
-
 
 
 // Body parsing middleware
@@ -81,11 +90,13 @@ app.use('/api/quizzes', quizRoutes);
 app.use('/api/progress', progressRoutes);
 app.use('/api/analytics', analyticsRoutes);
 
-app.use('/api/ai/quiz', aiQuizRoutes);
+app.use('/api/ai-assistant', aiAssistantRoutes);
+app.use('/api/ai/flashcards', flashcardRoutes);
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/discussions', discussionRoutes);
 app.use('/api/admin', adminRoutes);
-app.use('/api', videoRoutes); // Mounted at /api so routes define their own full path (e.g. /videos/upload)
+app.use('/api/users', userRoutes);
+app.use('/api', videoRoutes);
 
 // 404 handler
 app.use((req, res) => {

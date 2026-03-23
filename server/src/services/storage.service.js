@@ -8,6 +8,14 @@ cloudinary.config({
     api_secret: config.cloudinary.apiSecret,
 });
 
+// Fail early with a clear message instead of a generic provider error
+const isConfigured = () =>
+    Boolean(
+        config.cloudinary.cloudName &&
+        config.cloudinary.apiKey &&
+        config.cloudinary.apiSecret
+    );
+
 /**
  * Upload video to Cloudinary
  * @param {String} filePath - Local file path or buffer
@@ -15,6 +23,10 @@ cloudinary.config({
  * @returns {Object} Upload result
  */
 export const uploadVideo = async (filePath, options = {}) => {
+    if (!isConfigured()) {
+        throw new Error('Cloudinary is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.');
+    }
+
     try {
         const result = await cloudinary.uploader.upload(filePath, {
             resource_type: 'video',
@@ -44,6 +56,10 @@ export const uploadVideo = async (filePath, options = {}) => {
  * @returns {Object} Upload result
  */
 export const uploadImage = async (filePath, options = {}) => {
+    if (!isConfigured()) {
+        throw new Error('Cloudinary is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.');
+    }
+
     try {
         const result = await cloudinary.uploader.upload(filePath, {
             resource_type: 'image',

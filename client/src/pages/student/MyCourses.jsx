@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
-import { FaPlay, FaSpinner } from 'react-icons/fa';
+import { FaPlay, FaSpinner, FaCheckCircle } from 'react-icons/fa';
 import toast from 'react-hot-toast';
 
 const MyCourses = () => {
@@ -11,10 +11,25 @@ const MyCourses = () => {
     useEffect(() => {
         const fetchEnrolledCourses = async () => {
             try {
-                const res = await api.get('/courses/enrolled');
-                if (res.data.success) {
-                    setCourses(res.data.data);
-                }
+                // Fetch enrolled courses + progress in parallel
+                const [coursesRes, progressRes] = await Promise.all([
+                    api.get('/courses/enrolled'),
+                    api.get('/analytics/student/progress').catch(() => ({ data: { data: [] } })),
+                ]);
+
+                const enrolledCourses = coursesRes.data.data || [];
+                const progressMap = {};
+                (progressRes.data.data || []).forEach((p) => {
+                    progressMap[p.courseId] = p.completionPercentage;
+                });
+
+                // Merge progress percentage into each course
+                const merged = enrolledCourses.map((c) => ({
+                    ...c,
+                    progress: progressMap[c._id] ?? 0,
+                }));
+
+                setCourses(merged);
             } catch (error) {
                 console.error('Error fetching enrolled courses:', error);
                 toast.error('Failed to load your courses');
@@ -40,7 +55,7 @@ const MyCourses = () => {
 
             {courses.length === 0 ? (
                 <div className="text-center py-16 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-                    <h3 className="text-xl font-medium text-gray-600 mb-2">You haven't enrolled in any courses yet.</h3>
+                    <h3 className="text-xl font-medium text-gray-600 mb-2">You haven&apos;t enrolled in any courses yet.</h3>
                     <p className="text-gray-500 mb-6">Start your learning journey today!</p>
                     <Link to="/courses" className="btn btn-primary">
                         Browse Courses
@@ -56,9 +71,14 @@ const MyCourses = () => {
                                     alt={course.title}
                                     className="w-full h-full object-cover"
                                 />
+                                {course.progress === 100 && (
+                                    <div className="absolute top-2 right-2 bg-green-500 text-white text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1">
+                                        <FaCheckCircle size={10} /> Completed
+                                    </div>
+                                )}
                                 <div className="absolute inset-0 bg-black/20 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
                                     <Link
-                                        to={`/course/${course._id}`} // Temporarily link to course detail. Ideally /course/:id/learn
+                                        to={`/course/${course._id}`}
                                         className="bg-white/90 text-primary w-12 h-12 rounded-full flex items-center justify-center shadow-lg"
                                     >
                                         <FaPlay />
@@ -66,27 +86,29 @@ const MyCourses = () => {
                                 </div>
                             </div>
                             <div className="p-6">
-                                <div className="flex items-center justify-between text-sm text-gray-500 mb-2">
-                                    <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded text-xs font-semibold">
-                                        {course.category}
-                                    </span>
-                                </div>
-                                <h3 className="font-bold text-lg text-gray-800 mb-2 line-clamp-2">
+                                <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded text-xs font-semibold">
+                                    {course.category}
+                                </span>
+                                <h3 className="font-bold text-lg text-gray-800 mt-2 mb-2 line-clamp-2">
                                     {course.title}
                                 </h3>
                                 <p className="text-gray-600 text-sm mb-4 line-clamp-2">
                                     {course.shortDescription || course.description}
                                 </p>
 
+                                {/* Progress Bar */}
                                 <div className="mt-4">
-                                    <div className="w-full bg-gray-100 rounded-full h-2 mb-2">
+                                    <div className="w-full bg-gray-100 rounded-full h-2 mb-1">
                                         <div
-                                            className="bg-primary h-2 rounded-full transition-all duration-500"
-                                            style={{ width: `${course.progress || 0}%` }}
-                                        ></div>
+                                            className={`h-2 rounded-full transition-all duration-500 ${course.progress === 100 ? 'bg-green-500' : 'bg-primary'}`}
+                                            style={{ width: `${course.progress}%` }}
+                                        />
                                     </div>
                                     <div className="flex justify-between text-xs text-gray-500">
-                                        <span>{course.progress || 0}% Complete</span>
+                                        <span className="font-medium">{course.progress}% Complete</span>
+                                        {course.progress > 0 && course.progress < 100 && (
+                                            <span>{100 - course.progress}% remaining</span>
+                                        )}
                                     </div>
                                 </div>
 
@@ -94,7 +116,7 @@ const MyCourses = () => {
                                     to={`/course/${course._id}`}
                                     className="block mt-4 text-center btn btn-outline w-full"
                                 >
-                                    Continue Learning
+                                    {course.progress === 100 ? 'Review Course' : course.progress > 0 ? 'Continue Learning' : 'Start Learning'}
                                 </Link>
                             </div>
                         </div>

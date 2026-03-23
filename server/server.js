@@ -24,7 +24,10 @@ mongoose
         console.log('✅ MongoDB connected');
     })
     .catch((error) => {
-        console.error('❌ MongoDB connection error:', error);
+        console.error('❌ MongoDB connection error:', error.message);
+        console.error(
+            "   Check MONGODB_URI and make sure this machine's IP is allowed in your MongoDB Atlas Network Access list."
+        );
         process.exit(1);
     });
 

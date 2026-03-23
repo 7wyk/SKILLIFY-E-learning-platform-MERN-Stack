@@ -1,6 +1,69 @@
 import Quiz from '../models/Quiz.js';
 import Course from '../models/Course.js';
 import Progress from '../models/Progress.js';
+import Lesson from '../models/Lesson.js';
+import { generateQuizQuestions } from '../services/aiAssistant.service.js';
+import Enrollment from '../models/Enrollment.js';
+
+/**
+ * Fields an instructor may set on a quiz. `course` is excluded so a quiz cannot
+ * be moved into a course the caller does not own.
+ */
+const QUIZ_UPDATABLE_FIELDS = [
+    'title',
+    'description',
+    'lesson',
+    'questions',
+    'passingScore',
+    'timeLimit',
+    'attemptsAllowed',
+    'shuffleQuestions',
+    'showCorrectAnswers',
+    'isPublished',
+    'isAIGenerated',
+    'aiPrompt',
+];
+
+const pickUpdatable = (body = {}) => {
+    const update = {};
+    for (const field of QUIZ_UPDATABLE_FIELDS) {
+        if (body[field] !== undefined) update[field] = body[field];
+    }
+    return update;
+};
+
+/**
+ * Generate AI quiz questions from a topic
+ * POST /api/quizzes/generate-ai
+ */
+export const generateAIQuizQuestions = async (req, res) => {
+    try {
+        const { topic, count = 5 } = req.body;
+        if (!topic || !topic.trim()) {
+            return res.status(400).json({ success: false, message: 'Topic is required' });
+        }
+        const validCount = Math.min(Math.max(parseInt(count) || 5, 1), 15);
+        const questions = await generateQuizQuestions(topic.trim(), validCount);
+        return res.status(200).json({
+            success: true,
+            data: questions,
+            count: questions.length,
+        });
+    } catch (error) {
+        console.error('AI quiz generation error:', error);
+        if (error.code === 'AI_AUTH_ERROR') {
+            return res.status(500).json({ success: false, message: 'AI service configuration error.' });
+        }
+        if (error.code === 'AI_PARSE_ERROR') {
+            return res.status(500).json({ success: false, message: 'AI returned an unexpected format. Please try again.' });
+        }
+        if (error.code === 'AI_TIMEOUT') {
+            return res.status(503).json({ success: false, message: 'AI timed out. Please try again.' });
+        }
+        return res.status(500).json({ success: false, message: 'Failed to generate quiz questions', error: error.message });
+    }
+};
+
 
 /**
  * Create a new quiz
@@ -8,10 +71,9 @@ import Progress from '../models/Progress.js';
  */
 export const createQuiz = async (req, res) => {
     try {
-        const { courseId, title, questions } = req.body;
+        // Course ownership is enforced by `requireCourseOwner` in the route.
+        const course = req.course;
 
-        // Verify course exists and user is instructor
-        const course = await Course.findById(courseId);
         if (!course) {
             return res.status(404).json({
                 success: false,
@@ -19,17 +81,10 @@ export const createQuiz = async (req, res) => {
             });
         }
 
-        if (course.instructor.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-            return res.status(403).json({
-                success: false,
-                message: 'Not authorized to add quizzes to this course',
-            });
-        }
-
-        // Create quiz
+        // Create quiz — only allow quiz fields through (no course/ownership fields)
         const quiz = await Quiz.create({
-            ...req.body,
-            course: courseId,
+            ...pickUpdatable(req.body),
+            course: course._id,
         });
 
         // Add quiz to course
@@ -67,6 +122,21 @@ export const getQuiz = async (req, res) => {
 
         // If user is student, hide correct answers
         if (req.user.role === 'student') {
+            // A student may only load a quiz from a course they are enrolled in.
+            const courseId = quiz.course?._id || quiz.course;
+            const isEnrolled =
+                (req.user.enrolledCourses || []).some(
+                    (id) => id.toString() === courseId?.toString()
+                ) ||
+                Boolean(await Enrollment.exists({ student: req.user._id, course: courseId, status: 'active' }));
+
+            if (!isEnrolled) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'You must be enrolled in this course to take this quiz',
+                });
+            }
+
             const quizForStudent = quiz.toObject();
 
             // Allow checking answers if showCorrectAnswers is true AND (maybe logic for after submission?)
@@ -106,7 +176,8 @@ export const getQuiz = async (req, res) => {
  */
 export const updateQuiz = async (req, res) => {
     try {
-        let quiz = await Quiz.findById(req.params.id);
+        // Ownership is enforced by `requireQuizOwner` in the route.
+        const quiz = req.quiz;
 
         if (!quiz) {
             return res.status(404).json({
@@ -115,19 +186,8 @@ export const updateQuiz = async (req, res) => {
             });
         }
 
-        // Check ownership via Course
-        const course = await Course.findById(quiz.course);
-        if (course.instructor.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-            return res.status(403).json({
-                success: false,
-                message: 'Not authorized to update this quiz',
-            });
-        }
-
-        quiz = await Quiz.findByIdAndUpdate(req.params.id, req.body, {
-            new: true,
-            runValidators: true,
-        });
+        Object.assign(quiz, pickUpdatable(req.body));
+        await quiz.save();
 
         res.status(200).json({
             success: true,
@@ -149,21 +209,14 @@ export const updateQuiz = async (req, res) => {
  */
 export const deleteQuiz = async (req, res) => {
     try {
-        const quiz = await Quiz.findById(req.params.id);
+        // Ownership is enforced by `requireQuizOwner` in the route.
+        const quiz = req.quiz;
+        const course = req.course;
 
         if (!quiz) {
             return res.status(404).json({
                 success: false,
                 message: 'Quiz not found',
-            });
-        }
-
-        // Check ownership
-        const course = await Course.findById(quiz.course);
-        if (course && course.instructor.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-            return res.status(403).json({
-                success: false,
-                message: 'Not authorized to delete this quiz',
             });
         }
 
@@ -212,6 +265,13 @@ export const submitQuiz = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: 'Quiz not found',
+            });
+        }
+
+        if (!Array.isArray(answers)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Answers must be an array of selected option indices',
             });
         }
 

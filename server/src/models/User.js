@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 import { generateAccessToken, generateRefreshToken } from '../utils/jwt.util.js';
 
 const userSchema = new mongoose.Schema(
@@ -50,10 +51,6 @@ const userSchema = new mongoose.Schema(
         },
         emailVerificationToken: String,
 
-        // Password reset
-        passwordResetToken: String,
-        passwordResetExpires: Date,
-
         // Instructor-specific fields
         instructorApproved: {
             type: Boolean,
@@ -77,24 +74,6 @@ const userSchema = new mongoose.Schema(
             default: 0,
         },
         lastActivityDate: Date,
-
-        // Subscription
-        subscription: {
-            plan: {
-                type: String,
-                enum: ['none', 'monthly', 'yearly'],
-                default: 'none',
-            },
-            status: {
-                type: String,
-                enum: ['active', 'inactive', 'cancelled'],
-                default: 'inactive',
-            },
-            startDate: Date,
-            endDate: Date,
-            stripeCustomerId: String,
-            stripeSubscriptionId: String,
-        },
 
         // Account status
         isActive: {
@@ -141,7 +120,10 @@ userSchema.methods.generateTokens = function () {
     };
 
     const accessToken = generateAccessToken(payload);
-    const refreshToken = generateRefreshToken(payload);
+    // A unique jti keeps every refresh token distinct. Without it two tokens
+    // signed in the same second are byte-identical, so rotation would replace a
+    // token with itself and the old value could never be revoked.
+    const refreshToken = generateRefreshToken({ ...payload, jti: randomUUID() });
 
     return { accessToken, refreshToken };
 };
@@ -152,8 +134,6 @@ userSchema.methods.toJSON = function () {
     delete user.password;
     delete user.refreshTokens;
     delete user.emailVerificationToken;
-    delete user.passwordResetToken;
-    delete user.passwordResetExpires;
     return user;
 };
 

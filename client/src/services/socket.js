@@ -9,7 +9,9 @@ class SocketService {
         const token = localStorage.getItem('accessToken');
         if (!token) return;
 
-        this.socket = io(import.meta.env.VITE_API_URL, {
+        const socketUrl = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL;
+
+        this.socket = io(socketUrl, {
             auth: {
                 token,
             },

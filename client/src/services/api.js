@@ -35,9 +35,13 @@ api.interceptors.response.use(
 
             try {
                 const refreshToken = localStorage.getItem('refreshToken');
-                const response = await axios.post('/api/auth/refresh-token', {
-                    refreshToken,
-                });
+                // Use the configured API origin (not a relative path) so this works
+                // behind a proxy in development and on a separate API host in production.
+                const response = await axios.post(
+                    `${import.meta.env.VITE_API_URL}/api/auth/refresh-token`,
+                    { refreshToken },
+                    { withCredentials: true }
+                );
 
                 const { accessToken, refreshToken: newRefreshToken } = response.data;
 

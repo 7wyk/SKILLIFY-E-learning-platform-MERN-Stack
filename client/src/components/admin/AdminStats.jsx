@@ -1,5 +1,4 @@
-import React from 'react';
-import { FaUserGraduate, FaChalkboardTeacher, FaRupeeSign, FaBookOpen } from 'react-icons/fa';
+import { FaUserGraduate, FaChalkboardTeacher, FaBookOpen } from 'react-icons/fa';
 
 const AdminStats = ({ stats }) => {
     if (!stats) return null;
@@ -11,13 +10,6 @@ const AdminStats = ({ stats }) => {
             subValue: `+${stats.users.growth.monthly} this month`,
             icon: <FaUserGraduate />,
             color: 'bg-blue-500',
-        },
-        {
-            title: 'Total Revenue',
-            value: `₹${stats.revenue.total.toLocaleString()}`,
-            subValue: `+${stats.revenue.growth}% this month`,
-            icon: <FaRupeeSign />,
-            color: 'bg-green-500',
         },
         {
             title: 'Published Courses',
@@ -38,7 +30,7 @@ const AdminStats = ({ stats }) => {
     return (
         <div className="space-y-6">
             <h2 className="text-2xl font-bold mb-4">Platform Overview</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {cards.map((card, index) => (
                     <div key={index} className="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
                         <div className="flex justify-between items-start">

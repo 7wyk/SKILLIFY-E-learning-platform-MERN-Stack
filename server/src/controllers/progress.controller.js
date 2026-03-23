@@ -74,8 +74,20 @@ export const updateLessonProgress = async (req, res) => {
             });
         }
 
+        // Reject lessons that do not belong to this course
+        if (!course.lessons.some((id) => id.toString() === lessonId.toString())) {
+            return res.status(400).json({
+                success: false,
+                message: 'Lesson does not belong to this course',
+            });
+        }
+
         // Add lesson if not already completed
-        if (!progress.completedLessons.includes(lessonId)) {
+        // completedLessons stores ObjectIds, so compare as strings
+        const alreadyCompleted = progress.completedLessons.some(
+            (id) => id.toString() === lessonId.toString()
+        );
+        if (!alreadyCompleted) {
             progress.completedLessons.push(lessonId);
         }
 

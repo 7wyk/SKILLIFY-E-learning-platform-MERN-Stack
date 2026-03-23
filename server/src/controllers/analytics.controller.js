@@ -1,7 +1,5 @@
 import Course from '../models/Course.js';
 import User from '../models/User.js';
-import Payment from '../models/Payment.js';
-import Subscription from '../models/Subscription.js';
 import Progress from '../models/Progress.js';
 
 /**
@@ -16,14 +14,11 @@ export const getInstructorAnalytics = async (req, res) => {
         const courses = await Course.find({ instructor: userId });
 
         let totalStudents = 0;
-        let totalRevenue = 0;
         let totalCourses = courses.length;
         let publishedCourses = 0;
 
         const courseAnalytics = courses.map(course => {
-            const revenue = course.enrollmentCount * course.price;
             totalStudents += course.enrollmentCount;
-            totalRevenue += revenue;
 
             if (course.status === 'published') {
                 publishedCourses++;
@@ -33,8 +28,6 @@ export const getInstructorAnalytics = async (req, res) => {
                 _id: course._id,
                 title: course.title,
                 enrollmentCount: course.enrollmentCount,
-                price: course.price,
-                revenue,
                 status: course.status
             };
         });
@@ -44,13 +37,12 @@ export const getInstructorAnalytics = async (req, res) => {
         // For simple MVP avoid complex aggregation pipeline if not needed.
 
         // Sort best performing courses
-        const topCourses = [...courseAnalytics].sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+        const topCourses = [...courseAnalytics].sort((a, b) => b.enrollmentCount - a.enrollmentCount).slice(0, 5);
 
         res.status(200).json({
             success: true,
             data: {
                 totalStudents,
-                totalRevenue,
                 totalCourses,
                 publishedCourses,
                 topCourses,
@@ -92,49 +84,6 @@ export const getAdminOverview = async (req, res) => {
         const weeklyGrowth = await User.countDocuments({ createdAt: { $gte: sevenDaysAgo } });
         const dailyGrowth = await User.countDocuments({ createdAt: { $gte: oneDayAgo } });
 
-        // Revenue statistics
-        const revenueStats = await Payment.aggregate([
-            { $match: { status: 'completed' } },
-            {
-                $group: {
-                    _id: null,
-                    total: { $sum: '$amount' },
-                }
-            }
-        ]);
-
-        const thisMonthStart = new Date();
-        thisMonthStart.setDate(1);
-        thisMonthStart.setHours(0, 0, 0, 0);
-
-        const lastMonthStart = new Date(thisMonthStart);
-        lastMonthStart.setMonth(lastMonthStart.getMonth() - 1);
-
-        const thisMonthRevenue = await Payment.aggregate([
-            {
-                $match: {
-                    status: 'completed',
-                    paidAt: { $gte: thisMonthStart }
-                }
-            },
-            { $group: { _id: null, total: { $sum: '$amount' } } }
-        ]);
-
-        const lastMonthRevenue = await Payment.aggregate([
-            {
-                $match: {
-                    status: 'completed',
-                    paidAt: { $gte: lastMonthStart, $lt: thisMonthStart }
-                }
-            },
-            { $group: { _id: null, total: { $sum: '$amount' } } }
-        ]);
-
-        const totalRevenue = revenueStats[0]?.total || 0;
-        const thisMonth = thisMonthRevenue[0]?.total || 0;
-        const lastMonth = lastMonthRevenue[0]?.total || 0;
-        const revenueGrowth = lastMonth > 0 ? ((thisMonth - lastMonth) / lastMonth * 100).toFixed(2) : 0;
-
         // Course statistics
         const totalCourses = await Course.countDocuments();
         const publishedCourses = await Course.countDocuments({ status: 'published' });
@@ -154,11 +103,6 @@ export const getAdminOverview = async (req, res) => {
 
         const totalEnrollments = enrollmentStats[0]?.totalEnrollments || 0;
 
-        // Active subscriptions
-        const activeSubscriptions = await Subscription.countDocuments({ status: 'active' });
-        const monthlySubscriptions = await Subscription.countDocuments({ status: 'active', plan: 'monthly' });
-        const yearlySubscriptions = await Subscription.countDocuments({ status: 'active', plan: 'yearly' });
-
         res.status(200).json({
             success: true,
             data: {
@@ -173,12 +117,6 @@ export const getAdminOverview = async (req, res) => {
                         monthly: monthlyGrowth
                     }
                 },
-                revenue: {
-                    total: totalRevenue,
-                    thisMonth,
-                    lastMonth,
-                    growth: parseFloat(revenueGrowth)
-                },
                 courses: {
                     total: totalCourses,
                     published: publishedCourses,
@@ -186,11 +124,6 @@ export const getAdminOverview = async (req, res) => {
                 },
                 enrollments: {
                     total: totalEnrollments
-                },
-                subscriptions: {
-                    active: activeSubscriptions,
-                    monthly: monthlySubscriptions,
-                    yearly: yearlySubscriptions
                 }
             }
         });
@@ -200,129 +133,6 @@ export const getAdminOverview = async (req, res) => {
         res.status(500).json({
             success: false,
             message: 'Failed to get admin analytics',
-            error: error.message,
-        });
-    }
-};
-
-/**
- * Get admin revenue analytics
- * GET /api/analytics/admin/revenue
- */
-export const getAdminRevenue = async (req, res) => {
-    try {
-        // Revenue by month (last 12 months)
-        const twelveMonthsAgo = new Date();
-        twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
-
-        const monthlyRevenue = await Payment.aggregate([
-            {
-                $match: {
-                    status: 'completed',
-                    paidAt: { $gte: twelveMonthsAgo }
-                }
-            },
-            {
-                $group: {
-                    _id: { $dateToString: { format: '%Y-%m', date: '$paidAt' } },
-                    revenue: { $sum: '$amount' },
-                    count: { $sum: 1 }
-                }
-            },
-            { $sort: { _id: 1 } }
-        ]);
-
-        // Revenue by type
-        const revenueByType = await Payment.aggregate([
-            { $match: { status: 'completed' } },
-            {
-                $group: {
-                    _id: '$type',
-                    revenue: { $sum: '$amount' },
-                    count: { $sum: 1 }
-                }
-            }
-        ]);
-
-        // Top earning courses
-        const topCourses = await Payment.aggregate([
-            { $match: { status: 'completed', type: 'course' } },
-            {
-                $group: {
-                    _id: '$course',
-                    revenue: { $sum: '$amount' },
-                    enrollments: { $sum: 1 }
-                }
-            },
-            { $sort: { revenue: -1 } },
-            { $limit: 10 },
-            {
-                $lookup: {
-                    from: 'courses',
-                    localField: '_id',
-                    foreignField: '_id',
-                    as: 'courseInfo'
-                }
-            },
-            { $unwind: '$courseInfo' },
-            {
-                $project: {
-                    _id: 1,
-                    title: '$courseInfo.title',
-                    revenue: 1,
-                    enrollments: 1
-                }
-            }
-        ]);
-
-        // Top earning instructors
-        const topInstructors = await Course.aggregate([
-            {
-                $group: {
-                    _id: '$instructor',
-                    totalRevenue: { $sum: { $multiply: ['$enrollmentCount', '$price'] } },
-                    totalStudents: { $sum: '$enrollmentCount' },
-                    courseCount: { $sum: 1 }
-                }
-            },
-            { $sort: { totalRevenue: -1 } },
-            { $limit: 10 },
-            {
-                $lookup: {
-                    from: 'users',
-                    localField: '_id',
-                    foreignField: '_id',
-                    as: 'instructorInfo'
-                }
-            },
-            { $unwind: '$instructorInfo' },
-            {
-                $project: {
-                    _id: 1,
-                    name: '$instructorInfo.name',
-                    email: '$instructorInfo.email',
-                    totalRevenue: 1,
-                    totalStudents: 1,
-                    courseCount: 1
-                }
-            }
-        ]);
-
-        res.status(200).json({
-            success: true,
-            data: {
-                monthlyRevenue,
-                revenueByType,
-                topCourses,
-                topInstructors
-            }
-        });
-
-    } catch (error) {
-        console.error('Get admin revenue error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Failed to get revenue analytics',
             error: error.message,
         });
     }
@@ -621,7 +431,7 @@ export const getStudentProgress = async (req, res) => {
             })
             .sort({ lastAccessed: -1 });
 
-        const progressByCourse = progressData.map(progress => ({
+        const progressByCourse = progressData.filter((progress) => progress.course).map(progress => ({
             courseId: progress.course._id,
             courseTitle: progress.course.title,
             courseThumbnail: progress.course.thumbnail,
@@ -728,6 +538,14 @@ export const getCourseOverview = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: 'Course not found'
+            });
+        }
+
+        // Only the course owner (or an admin) may read enrollment analytics.
+        if (req.user.role !== 'admin' && course.instructor?._id?.toString() !== req.user._id.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: 'You can only view analytics for your own courses'
             });
         }
 

@@ -1,6 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import { protect, authorize } from '../middleware/auth.middleware.js';
+import { requireCourseOwner } from '../middleware/ownership.middleware.js';
 import {
     createCourse,
     getCourses,
@@ -39,8 +40,8 @@ router.get('/', getCourses);
 
 /**
  * @route   GET /api/courses/my-courses
- * @desc    Get logged-in instructor's courses
- * @access  Private (Instructor only)
+ * @desc    Get courses the logged-in instructor owns (admins see every course)
+ * @access  Private (Instructor/Admin)
  */
 router.get('/my-courses', protect, authorize('instructor', 'admin'), getInspectorCourses);
 
@@ -60,37 +61,56 @@ router.get('/:id', getCourse);
 
 /**
  * @route   POST /api/courses/:id/enroll
- * @desc    Enroll in a course
- * @access  Private
+ * @desc    Enroll the logged-in student (courses are free)
+ * @access  Private (Student)
  */
 router.post('/:id/enroll', protect, enrollCourse);
 
 /**
  * @route   POST /api/courses
  * @desc    Create new course
- * @access  Private (Instructor only)
+ * @access  Private (Instructor/Admin)
  */
 router.post('/', protect, authorize('instructor', 'admin'), createCourse);
 
 /**
  * @route   PUT /api/courses/:id
- * @desc    Update course
+ * @desc    Update course (owner or admin only)
  * @access  Private (Instructor/Admin)
  */
-router.put('/:id', protect, authorize('instructor', 'admin'), updateCourse);
+router.put(
+    '/:id',
+    protect,
+    authorize('instructor', 'admin'),
+    requireCourseOwner('id', { bodyField: 'courseId' }),
+    updateCourse
+);
 
 /**
  * @route   DELETE /api/courses/:id
- * @desc    Delete course
+ * @desc    Delete course (owner or admin only)
  * @access  Private (Instructor/Admin)
  */
-router.delete('/:id', protect, authorize('instructor', 'admin'), deleteCourse);
+router.delete(
+    '/:id',
+    protect,
+    authorize('instructor', 'admin'),
+    requireCourseOwner('id'),
+    deleteCourse
+);
 
 /**
  * @route   POST /api/courses/:id/thumbnail
- * @desc    Upload course thumbnail
+ * @desc    Upload course thumbnail (owner or admin only)
  * @access  Private (Instructor/Admin)
  */
-router.post('/:id/thumbnail', protect, authorize('instructor', 'admin'), upload.single('thumbnail'), uploadCourseThumbnail);
+router.post(
+    '/:id/thumbnail',
+    protect,
+    authorize('instructor', 'admin'),
+    requireCourseOwner('id'),
+    upload.single('thumbnail'),
+    uploadCourseThumbnail
+);
 
 export default router;

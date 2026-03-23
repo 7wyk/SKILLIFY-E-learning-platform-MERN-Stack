@@ -6,7 +6,8 @@ dotenv.config();
 const config = {
   // Server
   env: process.env.NODE_ENV || 'development',
-  port: process.env.PORT || 5000,
+  // Number() keeps the value numeric and falls back to 5000 when PORT is unset, empty or "0"
+  port: Number(process.env.PORT) || 5000,
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
 
   // Database
@@ -20,31 +21,9 @@ const config = {
     refreshExpire: process.env.JWT_REFRESH_EXPIRE || '7d',
   },
 
-  // Email
-  email: {
-    host: process.env.EMAIL_HOST,
-    port: process.env.EMAIL_PORT,
-    user: process.env.EMAIL_USER,
-    password: process.env.EMAIL_PASSWORD,
-    from: process.env.EMAIL_FROM,
-  },
-
-  // Stripe
-  stripe: {
-    secretKey: process.env.STRIPE_SECRET_KEY,
-    publishableKey: process.env.STRIPE_PUBLISHABLE_KEY,
-    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
-  },
-
-  // Razorpay
-  razorpay: {
-    keyId: process.env.RAZORPAY_KEY_ID,
-    keySecret: process.env.RAZORPAY_KEY_SECRET,
-  },
-
-  // Gemini AI
-  gemini: {
-    apiKey: process.env.GEMINI_API_KEY,
+  // OpenRouter AI
+  openRouter: {
+    apiKey: process.env.OPENROUTER_API_KEY,
   },
 
   // Cloudinary

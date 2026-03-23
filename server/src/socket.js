@@ -9,7 +9,7 @@ let ioInstance;
 export const initializeSocket = (httpServer) => {
     const io = new Server(httpServer, {
         cors: {
-            origin: config.clientUrl,
+            origin: [config.clientUrl, 'http://localhost:5173', 'http://localhost:5174'].filter(Boolean),
             methods: ['GET', 'POST'],
             credentials: true,
         },
@@ -27,7 +27,8 @@ export const initializeSocket = (httpServer) => {
             }
 
             const decoded = jwt.verify(token, config.jwt.accessSecret);
-            const user = await User.findById(decoded.id).select('-password');
+            // JWT payloads use `userId` (see User.generateTokens)
+            const user = await User.findById(decoded.userId).select('-password');
 
             if (!user) {
                 return next(new Error('User not found'));

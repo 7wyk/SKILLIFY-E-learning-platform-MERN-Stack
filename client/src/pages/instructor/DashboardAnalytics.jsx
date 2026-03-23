@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import api from '../../services/api';
-import { FaUserGraduate, FaDollarSign, FaChalkboardTeacher, FaChartLine } from 'react-icons/fa';
+import { FaUserGraduate, FaChalkboardTeacher, FaChartLine } from 'react-icons/fa';
 import Card from '../../components/ui/Card';
 
 const DashboardAnalytics = () => {

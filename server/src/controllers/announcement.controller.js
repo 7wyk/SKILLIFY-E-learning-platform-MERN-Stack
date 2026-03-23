@@ -71,7 +71,10 @@ export const getAnnouncements = async (req, res) => {
         }
 
         const isInstructor = course.instructor.toString() === req.user._id.toString();
-        const isEnrolled = req.user.enrolledCourses.includes(courseId);
+        // enrolledCourses holds ObjectIds, so a raw string includes() always fails.
+        const isEnrolled = (req.user.enrolledCourses || []).some(
+            (id) => id.toString() === courseId.toString()
+        );
         const isAdmin = req.user.role === 'admin';
 
         if (!isInstructor && !isEnrolled && !isAdmin) {

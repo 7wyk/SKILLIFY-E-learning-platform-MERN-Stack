@@ -57,6 +57,18 @@ const courseSchema = new mongoose.Schema(
             default: 'English',
         },
 
+        // Courses are free and enrollment never charges. These fields are kept for
+        // existing documents; they are not shown as a price anywhere in the UI.
+        isFree: {
+            type: Boolean,
+            default: true,
+        },
+        price: {
+            type: Number,
+            default: 0,
+            min: 0,
+        },
+
         // Lessons
         lessons: [
             {
@@ -145,6 +157,14 @@ courseSchema.methods.calculateTotalDuration = async function () {
     this.totalDuration = lessons.reduce((total, lesson) => total + (lesson.duration || 0), 0);
     return this.totalDuration;
 };
+
+// Text index used by keyword search in GET /api/courses
+courseSchema.index({
+    title: 'text',
+    shortDescription: 'text',
+    description: 'text',
+    tags: 'text',
+});
 
 const Course = mongoose.model('Course', courseSchema);
 

@@ -4,10 +4,11 @@ import { FaArrowLeft, FaPlus, FaVideo, FaTrash, FaEdit, FaSave, FaPlay } from 'r
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Card from '../../components/ui/Card';
-import axios from 'axios';
+import api from '../../services/api';
 import { toast } from 'react-hot-toast';
 import LessonPlayer from '../../components/common/LessonPlayer';
 import QuizList from './QuizList';
+import FlashcardGenerator from '../../components/instructor/FlashcardGenerator';
 
 const ManageCourse = () => {
     const { courseId } = useParams();
@@ -48,7 +49,7 @@ const ManageCourse = () => {
 
     const fetchCourse = async () => {
         try {
-            const response = await axios.get(`${import.meta.env.VITE_API_URL}/api/courses/${courseId}`);
+            const response = await api.get(`/courses/${courseId}`);
             setCourse(response.data.data);
             // Set next order
             setLessonForm(prev => ({
@@ -76,8 +77,8 @@ const ManageCourse = () => {
         if (!window.confirm('Are you sure you want to delete this course? This action cannot be undone and will delete all lessons and quizzes.')) return;
 
         try {
-            await axios.delete(
-                `${import.meta.env.VITE_API_URL}/api/courses/${courseId}`,
+            await api.delete(
+                `/courses/${courseId}`,
                 { withCredentials: true }
             );
             toast.success('Course deleted successfully');
@@ -109,8 +110,8 @@ const ManageCourse = () => {
 
         try {
             // 1. Update Details
-            await axios.put(
-                `${import.meta.env.VITE_API_URL}/api/courses/${courseId}`,
+            await api.put(
+                `/courses/${courseId}`,
                 editCourseForm,
                 { withCredentials: true }
             );
@@ -119,8 +120,8 @@ const ManageCourse = () => {
             if (thumbnailFile) {
                 const formData = new FormData();
                 formData.append('thumbnail', thumbnailFile);
-                await axios.post(
-                    `${import.meta.env.VITE_API_URL}/api/courses/${courseId}/thumbnail`,
+                await api.post(
+                    `/courses/${courseId}/thumbnail`,
                     formData,
                     {
                         headers: { 'Content-Type': 'multipart/form-data' },
@@ -159,8 +160,8 @@ const ManageCourse = () => {
         if (!window.confirm('Are you sure you want to delete this lesson?')) return;
 
         try {
-            await axios.delete(
-                `${import.meta.env.VITE_API_URL}/api/lessons/${lessonId}`,
+            await api.delete(
+                `/lessons/${lessonId}`,
                 { withCredentials: true }
             );
             toast.success('Lesson deleted successfully');
@@ -173,8 +174,8 @@ const ManageCourse = () => {
 
     const handlePublishCourse = async () => {
         try {
-            await axios.put(
-                `${import.meta.env.VITE_API_URL}/api/courses/${courseId}`,
+            await api.put(
+                `/courses/${courseId}`,
                 { status: 'published' },
                 { withCredentials: true }
             );
@@ -233,8 +234,8 @@ const ManageCourse = () => {
                 // UPDATE EXISTING LESSON
 
                 // 1. Update Metadata
-                await axios.put(
-                    `${import.meta.env.VITE_API_URL}/api/lessons/${editingLessonId}`,
+                await api.put(
+                    `/lessons/${editingLessonId}`,
                     {
                         title: lessonForm.title,
                         description: lessonForm.description,
@@ -248,8 +249,8 @@ const ManageCourse = () => {
                 if (videoFile) {
                     const formData = new FormData();
                     formData.append('video', videoFile);
-                    await axios.post(
-                        `${import.meta.env.VITE_API_URL}/api/lessons/${editingLessonId}/video`,
+                    await api.post(
+                        `/lessons/${editingLessonId}/video`,
                         formData,
                         {
                             headers: { 'Content-Type': 'multipart/form-data' },
@@ -263,8 +264,8 @@ const ManageCourse = () => {
                 // CREATE NEW LESSON
 
                 // 1. Create Metadata
-                const lessonResponse = await axios.post(
-                    `${import.meta.env.VITE_API_URL}/api/lessons`,
+                const lessonResponse = await api.post(
+                    `/lessons`,
                     {
                         courseId,
                         title: lessonForm.title,
@@ -285,8 +286,8 @@ const ManageCourse = () => {
                 const formData = new FormData();
                 formData.append('video', videoFile);
 
-                await axios.post(
-                    `${import.meta.env.VITE_API_URL}/api/lessons/${lessonId}/video`,
+                await api.post(
+                    `/lessons/${lessonId}/video`,
                     formData,
                     {
                         headers: { 'Content-Type': 'multipart/form-data' },
@@ -587,6 +588,28 @@ const ManageCourse = () => {
                     <div className="pt-8 border-t border-gray-200">
                         <QuizList courseId={courseId} />
                     </div>
+
+                    {/* AI FLASHCARDS SECTION */}
+                    {course.lessons && course.lessons.length > 0 && (
+                        <div className="pt-8 border-t border-gray-200">
+                            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+                                🃏 AI Flashcard Generator
+                            </h2>
+                            <p className="text-sm text-gray-500 mb-6">Select a lesson to generate AI revision flashcards.</p>
+                            <div className="space-y-6">
+                                {course.lessons.map((lesson) => (
+                                    <details key={lesson._id} className="border border-gray-200 rounded-lg overflow-hidden">
+                                        <summary className="px-4 py-3 bg-gray-50 font-medium cursor-pointer hover:bg-gray-100 transition">
+                                            {lesson.title}
+                                        </summary>
+                                        <div className="p-4">
+                                            <FlashcardGenerator lessonId={lesson._id} lessonTitle={lesson.title} />
+                                        </div>
+                                    </details>
+                                ))}
+                            </div>
+                        </div>
+                    )}
 
                 </div>
 

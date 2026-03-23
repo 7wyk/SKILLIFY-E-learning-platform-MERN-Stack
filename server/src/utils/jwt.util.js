@@ -59,14 +59,3 @@ export const generateEmailVerificationToken = (userId) => {
         expiresIn: '24h',
     });
 };
-
-/**
- * Generate password reset token
- * @param {String} userId - User ID
- * @returns {String} JWT token
- */
-export const generatePasswordResetToken = (userId) => {
-    return jwt.sign({ userId, type: 'password-reset' }, config.jwt.accessSecret, {
-        expiresIn: '1h',
-    });
-};

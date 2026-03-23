@@ -3,7 +3,6 @@ import { protect, authorize } from '../middleware/auth.middleware.js';
 import {
     getInstructorAnalytics,
     getAdminOverview,
-    getAdminRevenue,
     getAdminUsers,
     getAdminCourses,
     getStudentOverview,
@@ -26,13 +25,6 @@ const router = express.Router();
  * @access  Private (Admin)
  */
 router.get('/admin/overview', protect, authorize('admin'), getAdminOverview);
-
-/**
- * @route   GET /api/analytics/admin/revenue
- * @desc    Get detailed revenue analytics
- * @access  Private (Admin)
- */
-router.get('/admin/revenue', protect, authorize('admin'), getAdminRevenue);
 
 /**
  * @route   GET /api/analytics/admin/users
