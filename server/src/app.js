@@ -27,6 +27,17 @@ import userRoutes from './routes/user.routes.js';
 
 const app = express();
 
+// Proxy trust must be configured before any middleware that reads the client
+// address, which is why it comes first. In production Render terminates TLS at
+// a single reverse proxy and forwards the real client in X-Forwarded-For;
+// trusting exactly that one hop makes req.ip — and therefore express-rate-limit's
+// key — the client address instead of the proxy's. A hop count is used rather
+// than `true`, which would trust any caller-supplied X-Forwarded-For value.
+// Locally (trustProxy = 0) the header is not trusted at all.
+if (config.trustProxy > 0) {
+    app.set('trust proxy', config.trustProxy);
+}
+
 // Security middleware
 app.use(securityHeaders);
 app.use(rateLimiter);
